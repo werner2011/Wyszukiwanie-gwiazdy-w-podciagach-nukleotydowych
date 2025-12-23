@@ -1,0 +1,818 @@
+Wersja działająca
+#include<iostream>
+#include<string>
+#include<vector>
+#include<fstream>
+#include<sstream>
+#include<cstdlib>
+#include<unordered_map>
+#include<algorithm>
+#include<cmath>
+using namespace std;
+/*
+* // Struktura reprezentująca wierzchołek w grafie (podciąg)
+struct Wierzcholek {
+	int idSekwencji;    // 0..4 (dla 5 sekwencji)
+	int orgPozycja;     // Oryginalna pozycja w pliku (od 1)
+	string kmer;        // Treść podciągu
+};
+
+// Funkcja pomocnicza do wczytywania sekwencji z FASTA
+bool wczytajFasta(const string& nazwaPliku, vector<string>& ids, vector<string>& sekwencje) {
+	ifstream plik(nazwaPliku);
+	if (!plik) return false;
+
+	string linia, id, seq;
+	while (getline(plik, linia)) {
+		if (linia.empty()) continue;
+		if (linia[0] == '>') {
+			if (!seq.empty()) { ids.push_back(id); sekwencje.push_back(seq); seq.clear(); }
+			id = linia.substr(1);
+			size_t spacja = id.find(' ');
+			if (spacja != string::npos) id = id.substr(0, spacja);
+		}
+		else {
+			seq += linia;
+		}
+	}
+	if (!seq.empty()) { ids.push_back(id); sekwencje.push_back(seq); }
+	return true;
+}
+
+// Funkcja pomocnicza do wczytywania jakości z QUAL
+bool wczytajQual(const string& nazwaPliku, vector<vector<int>>& jakosci) {
+	ifstream plik(nazwaPliku);
+	if (!plik) return false;
+
+	string linia;
+	vector<int> obecneQ;
+	bool czytamLiczby = false;
+
+	while (getline(plik, linia)) {
+		if (linia.empty()) continue;
+		if (linia[0] == '>') {
+			if (!obecneQ.empty()) { jakosci.push_back(obecneQ); obecneQ.clear(); }
+			czytamLiczby = true;
+		}
+		else if (czytamLiczby) {
+			stringstream ss(linia);
+			int q;
+			while (ss >> q) obecneQ.push_back(q);
+		}
+	}
+	if (!obecneQ.empty()) jakosci.push_back(obecneQ);
+	return true;
+}
+
+int main() {
+	// 1. Parametry użytkownika
+	int minQuality, k;
+	string plikFasta, plikQual;
+
+	cout << "Podaj nazwe pliku FASTA: "; cin >> plikFasta;
+	cout << "Podaj nazwe pliku QUAL: ";  cin >> plikQual;
+
+	cout << "Podaj minimalny prog jakosci: "; cin >> minQuality;
+	do {
+		cout << "Podaj dlugosc podciagu k <4-9>: "; cin >> k;
+	} while (k < 4 || k > 9);
+
+	// 2. Wczytanie danych
+	vector<string> IDs;
+	vector<string> sekwencje;
+	vector<vector<int>> jakosci;
+
+	if (!wczytajFasta(plikFasta, IDs, sekwencje) || !wczytajQual(plikQual, jakosci)) {
+		cerr << "Blad odczytu plikow!" << endl;
+		return 1;
+	}
+
+	if (sekwencje.size() != jakosci.size()) {
+		cerr << "Rozna liczba sekwencji i wpisow jakosci!" << endl;
+		return 1;
+	}
+	int liczbaSeq = sekwencje.size();
+
+	// 3. Filtracja i tworzenie wierzchołków (Krok 2 i 3 zadania)
+	vector<Wierzcholek> wierzcholki;
+
+	for (int i = 0; i < liczbaSeq; ++i) {
+		string przefiltrowanaSeq = "";
+		vector<int> oryginalnePozycje;
+
+		// Filtracja wg progu jakości
+		int len = min((int)sekwencje[i].length(), (int)jakosci[i].size());
+		for (int j = 0; j < len; ++j) {
+			if (jakosci[i][j] >= minQuality) {
+				przefiltrowanaSeq += sekwencje[i][j];
+				oryginalnePozycje.push_back(j + 1); // Pozycje od 1
+			}
+		}
+
+		// Tworzenie k-merów (wierzchołków)
+		if (przefiltrowanaSeq.length() >= k) {
+			for (int j = 0; j <= przefiltrowanaSeq.length() - k; ++j) {
+				Wierzcholek w;
+				w.idSekwencji = i;
+				w.orgPozycja = oryginalnePozycje[j]; // Pozycja pierwszego znaku
+				w.kmer = przefiltrowanaSeq.substr(j, k);
+				wierzcholki.push_back(w);
+			}
+		}
+	}
+
+	if (wierzcholki.empty()) {
+		cout << "Brak wierzcholkow po filtracji. Zmien parametry." << endl;
+		return 0;
+	}
+
+	cout << "Utworzono " << wierzcholki.size() << " wierzcholkow.\n";
+	cout << "Rozpoczynam poszukiwanie motywu (heurystyka Star)...\n";
+
+	// 4. Algorytm Heurystyczny (Poszukiwanie Gwiazdy)
+	// Definicja krawędzi (z zadania):
+	// - Ten sam k-mer
+	// - Różne sekwencje
+	// - Różnica pozycji <= 10 * k
+
+	vector<int> wynikoweIndeksy;
+	string znalezionyMotyw = "";
+	bool sukces = false;
+
+	// Przeglądamy każdy wierzchołek jako potencjalne "centrum" gwiazdy
+	for (int i = 0; i < wierzcholki.size(); ++i) {
+		const Wierzcholek& centrum = wierzcholki[i];
+
+		vector<int> kandydaci(liczbaSeq, -1);
+		kandydaci[centrum.idSekwencji] = i; // Centrum jest już wybrane dla swojej sekwencji
+		int znalezione = 1;
+
+		// Szukamy sąsiadów w pozostałych sekwencjach
+		for (int j = 0; j < wierzcholki.size(); ++j) {
+			if (i == j) continue; // To ten sam wierzchołek
+
+			const Wierzcholek& sasiad = wierzcholki[j];
+
+			// Warunki istnienia krawędzi w grafie:
+			if (sasiad.kmer != centrum.kmer) continue; // Musi być ten sam podciąg
+			if (sasiad.idSekwencji == centrum.idSekwencji) continue; // Muszą być różne sekwencje
+
+			// Warunek odległości
+			int diff = abs(sasiad.orgPozycja - centrum.orgPozycja);
+			if (diff > 10 * k) continue;
+
+			// Jeśli znaleźliśmy pasujący wierzchołek w sekwencji, której jeszcze nie mamy
+			if (kandydaci[sasiad.idSekwencji] == -1) {
+				kandydaci[sasiad.idSekwencji] = j;
+				znalezione++;
+			}
+		}
+
+		// Jeśli udało się skompletować reprezentanta z każdej sekwencji
+		if (znalezione == liczbaSeq) {
+			wynikoweIndeksy = kandydaci;
+			znalezionyMotyw = centrum.kmer;
+			sukces = true;
+			break; // Znaleźliśmy rozwiązanie, kończymy
+		}
+	}
+
+	// 5. Wypisanie wyników
+	if (sukces) {
+		cout << "\n=== ZNALEZIONO REPREZENTACJE MOTYWU ===\n";
+		cout << "Motyw wspolny: " << znalezionyMotyw << "\n\n";
+
+		for (int idx : wynikoweIndeksy) {
+			const Wierzcholek& w = wierzcholki[idx];
+			cout << "Sekwencja ID: " << IDs[w.idSekwencji] << "\n";
+			cout << "Nr sekwencji: " << w.idSekwencji + 1 << "\n";
+			cout << "Pozycja (org): " << w.orgPozycja << "\n";
+			cout << "Podciag:       " << w.kmer << "\n";
+			cout << "-----------------------------------\n";
+		}
+	}
+	else {
+		cout << "Nie znaleziono struktury gwiazdy spelniajacej warunki zadania.\n";
+		cout << "Sprobuj zmienic prog jakosci lub dlugosc k.\n";
+	}
+	return 0;
+}
+*/
+//Struktura danych opisujaca wierzcholek grafu budowanego z podciagow nukleotydowych
+// int ID_seq - opisuje identyfikator sekwencji 
+// int org_pos - opisuje oryginalna pozycje w sekwencji 
+// string kmer - do opisu k-meru utworzonego w trakcie budowy grafu 
+struct Wierzcholek {
+	int ID_seq;
+	int org_pos;
+	string kmer; 
+};
+//Funkcja typu boolowskiego do wczytywania plikow fasta
+/* bool Wczytaj_Faste - funkcja zwraca true gdy wczytanie powiodło się,
+* false gdy wczytanie nie udalo się. 
+* Omówienie argumentów przekazywanych do funkcji: 
+* - const string&Nazwa_pliku: nazwa pliku przekazywana przez referencję (żeby nie kopiować stringa) z const, żeby funkcja nie zmieniała nazwy
+* - vector<string> &IDs - wektor do ktorego dopisujemy identyfikatory sekwencji 
+* - vector<string>&sekwencje - wektor, do którego dopisujemy sekwencje nukleotydowe 
+*/
+bool Wczytaj_Faste(const string& Nazwa_pliku, vector<string>& IDs, vector<string>& sekwencje) {
+	/* Tworzy strumien do czytania z pliku 
+	* ifstream - input file stream
+	* plik(Nazwa_pliku) - proba otwarcia pliku o podanej nazwie 
+	*/
+	ifstream plik(Nazwa_pliku); 
+	/* plik.good()-sprawdza czy udało się otworzyć plik, nie ma błędu wejścia, wyjścia
+	* !plik.good()  - gdy plik np. nie instnieje funkcja zwraca false i dalej nie czyta
+	*/
+	if (!plik.good()) {
+		return false; 
+	}
+	/*
+	* linia - zmienna na pojedyncza linię tekstu ze strumienia 
+	* id - zmienna, gdzie będziemy zapisywać aktualny identyfikator [naglowek bez >]
+	* seq składane kolejne linie nukleotydow danej sekwencji 
+	*/
+	string linia; 
+	string id = "";
+	string seq = "";
+	/*
+	* Pętla while czyta kolejne linie z pliku do zmiennej linia
+	* getline zwraca true, dopóki udaje się odczytać następną linię 
+	*/
+	while (getline(plik, linia)) {
+		//Jeśli linia jest pusta to pomijamy nią i przechodzimy do kolejnej iteracji pętli 
+		if (linia.size() == 0) {
+			continue; 
+		}
+		//Czy linia zaczyna się od >, czyli to nagłówek sekwencji FASTA
+		if (linia[0] == '>') {
+			/*
+			* Napotkanie nowego nagłówka (po pierwszej sekwencji):
+			* if(seq.size()>0 - jeżeli w seq są jakieś znaki:
+			* wczesniej wczytalismy poprzednia sekwencje 
+			* trafilismy na nagłowek nowej sekwencji 
+			*/
+			if (seq.size() > 0) {
+				//IDs.push_back(id) - dopisujesz do wektora IDs poprzedni identyfikator
+				IDs.push_back(id);
+				//Dopisuje do wektora sekwencji poprzednia kompletna sekwencje nukleotydów
+				sekwencje.push_back(seq); 
+				//czyszcze string seq, żeby zacząć składać kolejną sekwencje od zera 
+				seq.clear(); //po co? 
+			}
+			//substr(1) - bierze podciąg od pozycji 1 do końca, obcina pierwszy znak > 
+			id = linia.substr(1); 
+			//id.find(' ') - szuka pierwszego wystąpienia spacji w ID 
+			/*
+			* jeśli nie ma spacji zwraca string::npos
+			* jeśli spacja jest, zwraca indeks tej spacji 
+			*/
+			int spacja = id.find(' '); //po co size_t? zastosowanie int 
+			/*Jeśli spacja została znaleziona 
+			* to obcinam ID do fragmentu przed spacją 
+			* ID jest czyste - sama nazwa sekwencji 
+			*/
+			if (spacja != string::npos) {
+				id = id.substr(0, spacja); 
+			}
+		}
+		else {
+			/*Gdy linia nie zaczyna się od > (jest fragmentem sekwencji nukleotydowej)
+			* seq=seq+linia: doklejam linię do bieżącej sekwencji 
+			* FASTA dopuszcza sekwencję w kilku liniach - sklejam linię w jeden ciąg 
+			*/
+			seq = seq + linia; 
+		}
+	}
+	//Po zakończeniu pętli:
+	/* w seq mamy ostatnią wczytaną sekwencję 
+	* Jeśli seq nie jest puste:
+	* dopisuje ostatnie ID oraz SEQ do odpowiednich wektorów 
+	*/
+	if (seq.size() > 0) {
+		IDs.push_back(id);
+		sekwencje.push_back(seq); 
+	}
+	//Plik poprawnie otwarty i sekwencje wczytane - zwracam true (sukces) 
+	return true; 
+}
+/* Funkcja bool do wczytywania pliku QUAL
+* Argumenty przekazywane do funkcji:
+* nazwa_pliku - nazwa pliku QUAL
+* jakosci - wektor jakosci dla kazdej sekwencji
+* jakosci[i] - wektor jakosci dla i-tej sekwencji 
+* jakosci[i][j] - jakosc j-tego nukleotydu 
+*/
+bool wczytajQual(const string& nazwa_pliku, vector<vector<int>>& jakosci) {
+	//Utworzenie strumienia wejsciowego z pliku QUAL 
+	ifstream plik(nazwa_pliku); 
+	//Gdy nie uda się otworzyc pliku, zwracam false 
+	if (!plik.good()) {
+		return false; 
+	}
+	/*
+	* linia-przechowywanie bieżącej linii tekstu z pliku 
+	* ObecneQ - wektor do liczb opisujących wiarygodności nukleotydow dla aktualnej sekwencji 
+	* czytam_liczby - flaga: false na początku, true po napotkaniu > 
+	*/
+	string linia; 
+	vector<int> ObecneQ;
+	bool czytam_liczby = false; 
+	//Petla while:
+	//czyta kolejne linie z pliku, jesli linia jest pusta, to pomija ją 
+	while (getline(plik, linia)) {
+		if (linia.size() == 0) {
+			continue; 
+		}
+		//Jesli pierwszym znakiem jest > - to naglowek sekwencji w pliku QUAL 
+		if (linia[0] == '>') {
+			/*Jeśli ObecneQ nie jest puste 
+			* to skończyliśmy czytać jakości dla poprzedniej sekwencji 
+			* dopisujemy wektor do jakosci 
+			* czyścimy ObecneQ, żeby zacząć zbierać jakości dla kolejnej sekwencji 
+			*/
+			if (!ObecneQ.empty()) {
+				jakosci.push_back(ObecneQ); 
+				ObecneQ.clear(); 
+			}
+			//po napotakniu naglówka > ustawiam zmienna czytam na true 
+			czytam_liczby = true; 
+		}
+		//Dla linii, ktore nie zaczynaja się od >, ale nalezy z nich czytac liczby 
+		else if (czytam_liczby) {
+			//utworzenie strumienia tekstowego z linii 
+			stringstream ss(linia); 
+			//int q - zmienna na jedna liczbe jakosci 
+			int q;
+			//dopoki udaje sie odczytac kolejna liczbe to dopisuje ją do wektora ObecneQ
+			while (ss >> q) {
+				ObecneQ.push_back(q); 
+			}
+		}
+	}
+	//Po wyjściu z pętli:
+	//Liczby jakosci dla ostatniej sekwencji, jesli wektor ObecneQ nie jest pusty, to wiarygodnosci dopisuje do jakosci 
+	if (!ObecneQ.empty()) {
+		jakosci.push_back(ObecneQ); 
+	}
+
+	return true; 
+}
+int main(void) {
+	int minQuality;
+	int k = 0;
+	string plikFasta;
+	string plikQual;
+	cout << "Podaj nazwe pliku Fasta: ";
+	cin >> plikFasta;
+	cout << "Podaj nazwe pliku Qual: ";
+	cin >> plikQual;
+
+	cout << "Podaj minimalny prog jakosci: ";
+	cin >> minQuality;
+	//Petla dziala dopóki użytkownik poda odpowiednie wartosci k 
+	while (k < 4 || k>9) {
+		cout << "Podaj dlugosc podciagu k <4,9> ";
+		cin >> k;
+	}
+	//Wczytanie sekwencji i jakosci 
+	/* Utworzenie wektorów na:
+	* - identyfikatory sekwencji IDs
+	* - sekwencje
+	* - jakosci - listy jakosci dla każdej sekwencji
+	*/
+	vector<string> IDs;
+	vector<string> sekwencje;
+	vector<vector<int>> jakosci;
+
+	//Zabezpieczenia dla plikow
+	if (!Wczytaj_Faste(plikFasta, IDs, sekwencje)) {
+		cerr << "Blad nie udalo sie wczytac pliku FASTA! " << endl;
+		return 1;
+	}
+
+	if (!wczytajQual(plikQual, jakosci)) {
+		cerr << "Blad: nie udalo sie wczytac pliku QUAL" << endl;
+		return 1;
+	}
+
+	if (sekwencje.size() != jakosci.size()) {
+		cerr << "Blad: rozna liczba sekwencji w FASTA i QUAL" << endl;
+		return 1;
+	}
+	//Zapisanie liczby sekwencji do zmiennej liczbaSeq 
+	int liczbaSeq = sekwencje.size(); //po co (int) ??? 
+	//Wektor wierzchołków grafu (pusty na początek) 
+	vector<Wierzcholek> wierzcholki;
+	//Petla for po sekwencjach:
+	/* i od 0 do liczbaSeq-1
+	* PrzefiltrowaneSeq - sekwencje po odrzuceniu nukleotydów o jakości poniżej progu.
+	* oryginalnePozycje - Dla każdego znaku PrzefiltrowaneSeq zapamiętuje jego pozycję w oryginalnej sekwencji
+	*
+	*/
+	for (int i = 0; i < liczbaSeq; i++) {
+		string PrzefiltrowaneSeq = "";
+		vector<int> oryginalnePozycje;
+		int dlugoscSeq = sekwencje[i].size(); //dlugosc i-tej sekwencji 
+		int dlugoscQual = jakosci[i].size(); //liczba jakosci dla i-tej sekwencji 
+		int len; //Dlugosc po której iteruje
+
+		if (dlugoscSeq < dlugoscQual) {
+			len = dlugoscSeq;
+		}
+		else {
+			len = dlugoscQual;
+		}
+		//petla po pozycjach j w sekwencji i-tej 
+		for (int j = 0; j < len; j++) {
+			//Gdy jakosc >= prog
+			if (jakosci[i][j] >= minQuality) {
+				//Dodanie znaku sekwencje[i][j] do PrzefiltrowaneSeq
+				PrzefiltrowaneSeq = PrzefiltrowaneSeq + sekwencje[i][j];
+				//Dodanie j+1 do oryginalne pozycje (numeracja od 1)
+				oryginalnePozycje.push_back(j + 1);
+			}
+		}
+		//Jak dluga jest przefiltrowana sekwencja? 
+		int dlugoscFiltr = PrzefiltrowaneSeq.size();
+		/*
+		* Gdy przefiltrowana sekwencja jest co najmniej dlugości k to można budować k-mery
+		*
+		*/
+		if (dlugoscFiltr >= k) {
+			/* Pętla for po wszytskich możliwych oknach dlugości k
+			* Dla każdej pozycji j:
+			* - tworze wierzcholek w
+			* - w.ID_seq - numer sekwencji
+			* - w.org_pos - oryginalna pozycja pierwszej litery tego k-mera
+			* - w.kmer=PrzefiltrowaneSeq.substr(j,k)-sam k-mer
+			* - dodanie wierzchołka do wektora wierzchołki
+			*/
+			for (int j = 0; j <= dlugoscFiltr - k; j++) {
+				Wierzcholek w;
+				w.ID_seq = i;
+				w.org_pos = oryginalnePozycje[j];
+				w.kmer = PrzefiltrowaneSeq.substr(j, k);
+				wierzcholki.push_back(w);
+			}
+		}
+	}
+	if (wierzcholki.empty()) {
+		cout << "Brak wierzcholkow po filtracji. Zmien instancje " << endl;
+		return 0;
+	}
+	cout << "Utworzono " << wierzcholki.size() << " wierzcholkow " << endl; //bez (int) 
+	cout << "Szukanie gwiazdy " << endl;
+	/* HEURYSTYKA GWIAZDY
+	* vector<int> wynikowe_indeksy - wektor do zapisu indeksu wierzchołków tworzących gwiazdę (po jednym na instancje)
+	* znaleziony_motyw k-mer centrum gwiazdy
+	* sukces - flaga mowiaca czy cos znaleziono
+	*/
+	vector<int> wynikowe_indeksy;
+	string znaleziony_motyw = "";
+	bool sukces = false;
+	int liczbaWierzcholkow = wierzcholki.size(); // ile wierzcholkow znaleziono 
+	/*
+	* Pętla po wszystkich wierzchołkach jako potencjalnych centrach gwiazdy
+	* &centrum - referencja do i-tego wierzcholka w wektorze
+	*/
+	for (int i = 0; i < liczbaWierzcholkow; i++) {
+		const Wierzcholek& centrum = wierzcholki[i];
+		//indeks wybranego wierzcholka z sekwencji 
+		/*wektor candidates - o długości liczbaSeq, wypełniony -1
+		* candidates[centrum.ID_seq] = i; - centrum wybrane dla swojej sekwencji
+		* znalezione=1, na początek 1 sekwencja pokryta
+		*/
+		vector<int> candidates(liczbaSeq, -1);
+		candidates[centrum.ID_seq] = i;
+		int znalezione = 1;
+		/*Wewnętrzna pętla for po wszystkich wierzchołkach
+		* -
+		*/
+		for (int j = 0; j < liczbaWierzcholkow; j++) {
+			//pomijam to samo co centrum 
+			if (i == j) {
+				continue;
+			}
+			//Sasiad - kandydat na ramię gwiazdy 
+			const Wierzcholek& sasiad = wierzcholki[j];
+			//Warunki:
+			/* - musza byc w roznych sekwencjach (gdy numer ten sam, odrzucam)
+			* - musza miec ten sam k-mer (kmer sasiada musi byc taki sam jak k-mer centrum)
+			* - roznica pozycji nie wieksza niż 10*k
+			*/
+			if (sasiad.ID_seq == centrum.ID_seq) {
+				continue;
+			}
+			if (sasiad.kmer != centrum.kmer) {
+				continue;
+			}
+			int roznica = sasiad.org_pos - centrum.org_pos;
+			if (roznica < 0) {
+				roznica = -roznica;
+			}
+			if (roznica > 10 * k) {
+				continue;
+			}
+			//Każda sekwencja dostaje jeden wierzchołek 
+			int idSeq = sasiad.ID_seq; //numer sekwencji do, której należy sąsiad 
+			//gdy dla sekwencji nie ma wybranego wierzcholka 
+			if (candidates[idSeq] == -1) {
+				candidates[idSeq] = j; //zapisanie indeksu j jako reprezentanta tej sekwencji 
+				znalezione++; //zwiększenie liczika znalezione 
+			}
+		}
+		/* Jeśli znalezione==liczbaSeq to
+		* - udało się znaleźć gwiazdę, w której każda
+			sekwencja jest reprezentowana dokładnie jednym wierzchołkiem,
+			zapisuje:
+			wynikowe indeksy wybranych wierzcholkow 
+			k-mer centrum (motyw) 
+			sukces zmienia sie na true 
+			przerywam pętlę break 
+		*/
+		if (znalezione == liczbaSeq) {
+			wynikowe_indeksy = candidates;
+			znaleziony_motyw = centrum.kmer;
+			sukces = true;
+			break;
+		}
+	}
+	//Wypisanie wynku: 
+	if (sukces) {
+		cout << "==ZNALEZIONO STRUKTURE GWIAZDY==" << endl;
+		cout << "Wspolny podciag: " << znaleziony_motyw << endl;
+		for (int s = 0; s < wynikowe_indeksy.size(); s++) { //bez (int) 
+			int idx = wynikowe_indeksy[s];
+			const Wierzcholek& w = wierzcholki[idx];
+
+			cout << "Sekwencja ID: " << IDs[w.ID_seq] << endl;
+			cout << "Nr sekwencji: " << (w.ID_seq + 1) << endl;
+			cout << "Pozycja w sekwencji (oryginalna): " << w.org_pos << endl;
+			cout << "Podciag (k-mer): " << w.kmer << endl;
+			cout << "-------------------------------------" << endl;
+		}
+	}
+	else {
+		cout << "Nie znaleziono struktury gwiazdy spelniajacej warunki" << endl;
+		cout << "Zmien parametry" << endl;
+	}
+	return 0; 
+}
+
+
+/*
+* #include<iostream>
+#include<string>
+#include<vector>
+#include<fstream>
+#include<sstream>
+#include<cstdlib>
+#include<cmath>
+using namespace std;
+struct Wierzcholek {
+	int ID_seq;
+	int org_pos;
+	string kmer;
+};
+typedef vector<vector<int>> Graf;
+bool Wczytaj_Faste(const string& Nazwa_pliku, vector<string>& IDs, vector<string>& sekwencje) {
+	ifstream plik(Nazwa_pliku);
+	if (!plik.good()) {
+		return false;
+	}
+	string linia;
+	string id = "";
+	string seq = "";
+	while (getline(plik, linia)) {
+		if (linia.size() == 0) {
+			continue;
+		}
+		if (linia[0] == '>') {
+			if (seq.size() > 0) {
+				IDs.push_back(id);
+				sekwencje.push_back(seq);
+				seq.clear();
+			}
+			id = linia.substr(1);
+			int spacja = id.find(' ');
+			if (spacja != string::npos) {
+				id = id.substr(0, spacja);
+			}
+		}
+		else {
+			seq = seq + linia;
+		}
+	}
+	if (seq.size() > 0) {
+		IDs.push_back(id);
+		sekwencje.push_back(seq);
+	}
+	return true;
+}
+bool Wczytaj_Qual(const string& nazwa_pliku, vector<vector<int>>& jakosci) {
+	ifstream plik(nazwa_pliku);
+	if (!plik.good()) {
+		return false;
+	}
+	string linia;
+	vector<int> ObecneQ;
+	bool czytam_liczby = false;
+	while (getline(plik, linia)) {
+		if (linia.size() == 0) {
+			continue;
+		}
+		if (linia[0] == '>') {
+			if (!ObecneQ.empty()) {
+				jakosci.push_back(ObecneQ);
+				ObecneQ.clear();
+			}
+			czytam_liczby = true;
+		}
+		else if (czytam_liczby) {
+			stringstream ss(linia);
+			int q;
+			while (ss >> q) {
+				ObecneQ.push_back(q);
+			}
+		}
+	}
+	if (!ObecneQ.empty()) {
+		jakosci.push_back(ObecneQ);
+	}
+	return true;
+}
+void Filtruj_seq(const vector<string>& sekwencje, const vector<vector<int>>& jakosci,
+	int minQuality, vector<string>& przefiltrowane, vector<vector<int>>& org_pos) {
+	przefiltrowane.clear();
+	org_pos.clear(); //po co? 
+	int liczbaSeq = sekwencje.size();
+	przefiltrowane.resize(liczbaSeq);
+	org_pos.resize(liczbaSeq);
+	for (int i = 0; i < liczbaSeq; i++) {
+		string nowa_Seq = "";
+		vector<int> pozycje;
+		int dlugoscSeq = sekwencje[i].size();
+		int dlugoscQual = jakosci[i].size();
+		int len;
+		if (dlugoscSeq < dlugoscQual) {
+			len = dlugoscSeq;
+		}
+		else {
+			len = dlugoscQual;
+		}
+		for (int j = 0; j < len; j++) {
+			if (jakosci[i][j] >= minQuality) {
+				nowa_Seq = nowa_Seq + sekwencje[i][j];
+				pozycje.push_back(j + 1);
+			}
+		}
+		przefiltrowane[i] = nowa_Seq;
+		org_pos[i] = pozycje;
+	}
+}
+void ZbudujWierzcholki(const vector<string>& przefiltrowane, const vector<vector<int>>& oryginalne_pozycje,
+	int k, vector<Wierzcholek>& wierzcholki) {
+	wierzcholki.clear();
+	int liczbaSeq = przefiltrowane.size();
+	for (int i = 0; i < liczbaSeq; i++) {
+		const string& seq = przefiltrowane[i];
+		int dlugoscFiltr = seq.size();
+		if (dlugoscFiltr < k) {
+			continue;
+		}
+		for (int j = 0; j <= dlugoscFiltr - k; j++) {
+			Wierzcholek w;
+			w.ID_seq = i;
+			w.org_pos = oryginalne_pozycje[i][j];
+			w.kmer = seq.substr(j, k);
+			wierzcholki.push_back(w);
+		}
+	}
+}
+bool Czy_jest_krawedz(const Wierzcholek& a, const Wierzcholek& b, int k) {
+	if (a.ID_seq == b.ID_seq) {
+		return false;
+	}
+	if (a.kmer != b.kmer) {
+		return false;
+	}
+	int roznica = a.org_pos - b.org_pos;
+	if (roznica < 0) {
+		roznica = -roznica;
+	}
+	if (roznica > 10 * k) {
+		return false;
+	}
+	return true;
+}
+void ZbudujGraf(const vector<Wierzcholek>& wierzcholki, int k, Graf& graf) {
+	int n = wierzcholki.size();
+	graf.clear();
+	graf.resize(n);
+	for (int i = 0; i < n; i++) {
+		for (int j = i + 1; j < n; j++) {
+			if (Czy_jest_krawedz(wierzcholki[i], wierzcholki[j], k)) {
+				graf[i].push_back(j);
+				graf[j].push_back(i);
+			}
+		}
+	}
+}
+bool Find_Star(const vector<Wierzcholek>& wierzcholki, const Graf& graf, int liczbaSeq,
+	vector<int>& wynikowe_indeksy, string& znaleziony_motyw) {
+	int n = wierzcholki.size();
+	wynikowe_indeksy.clear();
+	znaleziony_motyw = "";
+	for (int i = 0; i < n; i++) {
+		const Wierzcholek& centrum = wierzcholki[i];
+		vector<int> candidates(liczbaSeq, -1);
+		candidates[centrum.ID_seq] = i;
+		int znalezione = 1;
+		const vector<int>& sasiedzi = graf[i];
+		for (int t = 0; t < sasiedzi.size(); t++) {
+			int j = sasiedzi[t];
+			const Wierzcholek& sasiad = wierzcholki[j];
+			int idSeq = sasiad.ID_seq;
+			if (candidates[idSeq] == -1) {
+				candidates[idSeq] = j;
+				znalezione++;
+			}
+		}
+		if (znalezione == liczbaSeq) {
+			wynikowe_indeksy = candidates;
+			znaleziony_motyw = centrum.kmer;
+			return true;
+		}
+	}
+	return false;
+}
+int main(void) {
+	int minQuality;
+	int k = 0;
+	string plikFasta;
+	string plikQual;
+	cout << "Podaj nazwe pliku Fasta: ";
+	cin >> plikFasta;
+	cout << endl;
+	cout << "Podaj nazwe pliku Qual: ";
+	cin >> plikQual;
+
+	cout << "Podaj minimalny prog wiarygodnosci: ";
+	cin >> minQuality;
+
+	while (k < 4 || k>9) {
+		cout << "Podaj dlugosc podciagu k <4,9> :";
+		cin >> k;
+	}
+	vector<string> IDs;
+	vector<string> sekwencje;
+	vector<vector<int>> jakosci;
+	if (!Wczytaj_Faste(plikFasta, IDs, sekwencje)) {
+		cerr << "Blad: nie udalo sie wczytac pliku FASTA!" << plikFasta << endl;
+		return 1;
+	}
+	if (!Wczytaj_Qual(plikQual, jakosci)) {
+		cerr << "Nie udalo sie wczytac pliku QUAL! " << plikQual << endl;
+		return 1;
+	}
+	if (sekwencje.size() != jakosci.size()) {
+		cerr << "Blad: rozna liczba sekwencji w FASTA i QUAL! " << endl;
+		return 1;
+	}
+	int liczbaSeq = sekwencje.size();
+	vector<string> przefiltrowane;
+	vector<vector<int>> oryginalnePozycje;
+	Filtruj_seq(sekwencje, jakosci, minQuality, przefiltrowane, oryginalnePozycje);
+	vector<Wierzcholek> wierzcholki;
+	ZbudujWierzcholki(przefiltrowane, oryginalnePozycje, k, wierzcholki);
+	if (wierzcholki.empty()) {
+		cout << "Brak wierzcholkow po filtracji. Zmien parametry k i wiarygodnosci" << endl;
+		return 0;
+	}
+	Graf graf;
+	ZbudujGraf(wierzcholki, k, graf);
+	vector<int> wynikowe_indeksy;
+	string znaleziony_motyw;
+	bool sukces = Find_Star(wierzcholki, graf, liczbaSeq, wynikowe_indeksy, znaleziony_motyw);
+
+	if (sukces) {
+		cout << "Znaleziono strukture gwiazdy " << endl;
+		cout << "Podciag: " << znaleziony_motyw << endl;
+		for (int s = 0; s < wynikowe_indeksy.size(); s++) {
+			int idx = wynikowe_indeksy[s];
+			const Wierzcholek& w = wierzcholki[idx];
+			cout << "Sekwencja ID: " << IDs[w.ID_seq] << endl;
+			cout << "Pozycja w sekwencji: " << w.org_pos << endl;
+			cout << "Podciag: " << w.kmer << endl;
+			cout << "------------------------------------" << endl;
+		}
+		cout << endl;
+	}
+	else {
+		cout << "Nie znaleziono struktury gwiazdy spełniającej warunki" << endl;
+		cout << "Zmien prog jakosci lub wartosc k" << endl;
+	}
+	return 0;
+}
+*/
