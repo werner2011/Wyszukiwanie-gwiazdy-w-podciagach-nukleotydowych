@@ -9,7 +9,7 @@ Jedna wersji:
 
 using namespace std;
 
-// ---------------------------
+// --------------------------
 // Struktury pomocnicze
 // ---------------------------
 struct Sequence {

@@ -14,7 +14,7 @@ using namespace std;
 struct Wierzcholek {
 	int idSekwencji;    // 0..4 (dla 5 sekwencji)
 	int orgPozycja;     // Oryginalna pozycja w pliku (od 1)
-	string kmer;        // Treść podciągu
+	string kmer;        // Tresc podciągu
 };
 
 // Funkcja pomocnicza do wczytywania sekwencji z FASTA
