@@ -1,4 +1,4 @@
-# Nucleotide Motif Star Search
+# Wyszukiwanie gwiazdy w podciągach nukleotydowych
 
 ![C++](https://img.shields.io/badge/C++-00599C?style=for-the-badge&logo=cplusplus&logoColor=white)
 ![Bioinformatics](https://img.shields.io/badge/Bioinformatics-228B22?style=for-the-badge)
@@ -6,139 +6,186 @@
 ![Algorithms](https://img.shields.io/badge/Algorithms-purple?style=for-the-badge)
 ![GCC](https://img.shields.io/badge/GCC-C++17-blue?style=for-the-badge)
 
-## Overview
+## Opis projektu
 
-An academic bioinformatics project focused on nucleotide motif discovery using graph theory, sequencing quality scores and combinatorial algorithms.
+Projekt bioinformatyczny poświęcony wyszukiwaniu wspólnych motywów nukleotydowych z wykorzystaniem teorii grafów, ocen jakości sekwencjonowania oraz algorytmów kombinatorycznych.
 
-The implementation searches for a star structure in an undirected graph constructed from nucleotide subsequences extracted from quality-filtered DNA sequences.
+Głównym założeniem projektu jest przekształcenie problemu wyszukiwania wspólnych podciągów nukleotydowych w problem grafowy, a następnie znalezienie struktury gwiazdy reprezentującej wspólny motyw występujący we wszystkich analizowanych sekwencjach po filtracji jakościowej.
 
-The project was developed as part of university coursework in bioinformatics and combines biological sequence processing with discrete mathematics and algorithm design.
+Program został zaimplementowany w języku C++ w ramach zajęć akademickich na kierunku Bioinformatyka na Politechnice Poznańskiej.
 
-## Objectives
+Projekt łączy zagadnienia z zakresu biologii molekularnej, przetwarzania danych sekwencyjnych, matematyki dyskretnej oraz projektowania i analizy algorytmów.
 
-- Processing nucleotide sequences in FASTA format.
-- Processing nucleotide quality scores in QUAL format.
-- Quality-based filtering of sequencing data.
-- Preserving original nucleotide positions.
-- Generating k-mers using a sliding window.
-- Constructing undirected graphs using adjacency lists.
-- Searching for a complete star containing one vertex from each sequence.
-- Exploring star-based heuristics for clique discovery.
+## Cele projektu
 
-## Input Data
+- Przetwarzanie sekwencji nukleotydowych w formacie FASTA.
+- Przetwarzanie ocen jakości nukleotydów w formacie QUAL.
+- Filtracja jakościowa danych pochodzących z sekwencjonowania.
+- Zachowanie informacji o oryginalnych pozycjach nukleotydów.
+- Generowanie k-merów metodą przesuwnego okna.
+- Konstrukcja grafu nieskierowanego.
+- Reprezentacja grafu za pomocą listy sąsiedztwa.
+- Wyszukiwanie struktury gwiazdy obejmującej wszystkie analizowane sekwencje.
+- Zastosowanie struktury gwiazdy jako heurystycznego uproszczenia problemu wyszukiwania kliki.
 
-The algorithm requires two corresponding input files:
+## Dane wejściowe
 
-| Format | Description |
+Program wykorzystuje dwa odpowiadające sobie pliki wejściowe:
+
+| Format | Zawartość |
 |---|---|
-| FASTA | Nucleotide sequences and their identifiers |
-| QUAL | Numerical quality scores assigned to individual nucleotides |
+| FASTA | Sekwencje nukleotydowe wraz z ich identyfikatorami |
+| QUAL | Liczbowe oceny jakości poszczególnych nukleotydów |
 
-Each nucleotide must have exactly one corresponding quality score. FASTA and QUAL records must be provided in the same order.
+Każdemu nukleotydowi w pliku FASTA musi odpowiadać dokładnie jedna ocena jakości w pliku QUAL.
 
-The repository contains sequencing datasets and modified benchmark instances designed to evaluate the algorithm under different quality thresholds and motif lengths.
+Rekordy w obu plikach muszą występować w tej samej kolejności.
 
-### Algorithm Parameters
+Repozytorium zawiera dane pochodzące z sekwenatora oraz zmodyfikowane instancje testowe przygotowane w celu sprawdzenia poprawności działania algorytmu dla różnych parametrów wejściowych.
 
-| Parameter | Description |
+### Parametry algorytmu
+
+| Parametr | Znaczenie |
 |---|---|
-| Q | Minimum accepted nucleotide quality score |
-| k | Length of the nucleotide motif, from 4 to 9 |
-| 10k | Maximum allowed difference between original motif starting positions for adjacent vertices |
+| Q | Minimalny akceptowalny próg jakości nukleotydu |
+| k | Długość wyszukiwanego motywu, od 4 do 9 nukleotydów |
+| 10k | Maksymalna dopuszczalna różnica oryginalnych pozycji początkowych dwóch sąsiadujących wierzchołków |
+| N | Liczba analizowanych sekwencji |
 
-## Algorithm Workflow
+## Schemat działania algorytmu
 
 ```mermaid
 flowchart TD
-    A["FASTA file"] --> C["Input validation"]
-    B["QUAL file"] --> C
-    C --> D{"Matching record counts and lengths?"}
-    D -->|No| E["Terminate program"]
-    D -->|Yes| F["Quality-based sequence filtering"]
-    F --> G["Preserve original nucleotide positions"]
-    G --> H["Generate k-mers"]
-    H --> I["Construct undirected graph"]
-    I --> J["Search for star center"]
-    J --> K{"All sequences represented?"}
-    K -->|Yes| L["Return motif and original positions"]
-    K -->|No| M["Continue searching"]
-    M --> N{"More candidate centers?"}
-    N -->|Yes| J
-    N -->|No| O["No complete star found"]
+    A["Plik FASTA"] --> C["Walidacja danych"]
+    B["Plik QUAL"] --> C
+
+    C --> D{"Zgodna liczba rekordów i długości?"}
+
+    D -->|Nie| E["Zakończenie programu"]
+    D -->|Tak| F["Filtracja jakościowa sekwencji"]
+
+    F --> G["Zachowanie oryginalnych pozycji"]
+    G --> H["Generowanie k-merów"]
+    H --> I["Konstrukcja grafu nieskierowanego"]
+    I --> J["Wybór potencjalnego centrum gwiazdy"]
+
+    J --> K{"Czy reprezentowane są wszystkie sekwencje?"}
+
+    K -->|Tak| L["Zwrócenie motywu i jego pozycji"]
+    K -->|Nie| M["Kontynuacja przeszukiwania"]
+
+    M --> N{"Czy istnieją kolejne centra?"}
+    N -->|Tak| J
+    N -->|Nie| O["Brak pełnej gwiazdy"]
 ```
 
-## Mathematical Foundations
+## Podstawy matematyczne i bioinformatyczne
 
-### 1. Quality-Based Filtering
+### 1. Filtracja jakościowa sekwencji nukleotydowych
 
-Let a nucleotide sequence be represented as:
-
-$$
-S_i = (s_{i,1},s_{i,2},\ldots,s_{i,n_i})
-$$
-
-with the corresponding quality vector:
+Niech dana będzie sekwencja nukleotydowa:
 
 $$
-Q_i = (q_{i,1},q_{i,2},\ldots,q_{i,n_i})
+S_i=(s_{i,1},s_{i,2},\ldots,s_{i,n_i})
 $$
 
-A nucleotide is retained if its quality score satisfies:
+oraz odpowiadający jej wektor ocen jakości:
 
 $$
-q_{i,j} \geq Q_{\min}
+Q_i=(q_{i,1},q_{i,2},\ldots,q_{i,n_i})
 $$
 
-The resulting sequence contains only retained nucleotides, together with their original positions and quality scores.
+gdzie:
 
-Example:
+- $S_i$ oznacza i-tą sekwencję nukleotydową,
+- $n_i$ oznacza długość sekwencji,
+- $s_{i,j}$ oznacza nukleotyd na pozycji j,
+- $q_{i,j}$ oznacza ocenę jakości tego nukleotydu.
+
+Nukleotyd zostaje zachowany, jeżeli spełnia warunek:
+
+$$
+q_{i,j}\geq Q_{\min}
+$$
+
+Nukleotydy o jakości niższej od ustalonego progu zostają usunięte z analizowanej sekwencji.
+
+Jednocześnie program przechowuje oryginalne pozycje zachowanych nukleotydów oraz odpowiadające im oceny jakości.
+
+#### Przykład filtracji
 
 ```text
-Original sequence:    A C G T T G A C
-Quality scores:      31 12 29 30  8 32 27 31
-Quality threshold:   Q = 25
+Sekwencja oryginalna: A  C  G  T  T  G  A  C
+Pozycje:              1  2  3  4  5  6  7  8
+Oceny jakości:       31 12 29 30  8 32 27 31
 
-Filtered sequence:    A G T G A C
-Original positions:   1 3 4 6 7 8
+Próg jakości: Q = 25
+
+Sekwencja wynikowa:   A  G  T  G  A  C
+Oryginalne pozycje:   1  3  4  6  7  8
+Oceny jakości:      31 29 30 32 27 31
 ```
 
-### 2. K-mer Generation
+Usunięte zostały nukleotydy znajdujące się na pozycjach 2 oraz 5.
 
-A sliding window of length k is applied to each filtered sequence.
+Zachowanie oryginalnych pozycji ma kluczowe znaczenie podczas późniejszego konstruowania krawędzi grafu.
 
-For a filtered sequence of length m, the number of generated k-mers is:
+Należy zwrócić uwagę, że po filtracji mogą powstawać podciągi złożone z nukleotydów, które pierwotnie nie sąsiadowały ze sobą w sekwencji DNA.
+
+### 2. Generowanie k-merów
+
+K-mer jest fragmentem sekwencji o ustalonej długości k.
+
+Program wykorzystuje metodę przesuwnego okna (*sliding window*), które przesuwane jest o jedną pozycję wzdłuż przefiltrowanej sekwencji.
+
+Liczba k-merów wygenerowanych z sekwencji o długości m wynosi:
 
 $$
-N_k = \max(0,m-k+1)
+N_k=\max(0,m-k+1)
 $$
 
-Example for k = 4:
+#### Przykład dla k = 4
 
 ```text
-Filtered sequence: AGTGAC
+Sekwencja po filtracji: AGTGAC
 
-AGTG
- GTGA
-  TGAC
+Okno 1: AGTG
+Okno 2:  GTGA
+Okno 3:   TGAC
 ```
 
-Each generated k-mer becomes a graph vertex.
+Otrzymujemy trzy k-mery:
 
-### 3. Graph Representation
+| K-mer | Oryginalna pozycja początkowa |
+|---|---:|
+| AGTG | 1 |
+| GTGA | 3 |
+| TGAC | 4 |
 
-The algorithm constructs an undirected graph:
+Każde wystąpienie k-meru staje się osobnym wierzchołkiem grafu.
+
+Dwa identyczne k-mery występujące na różnych pozycjach lub w różnych sekwencjach stanowią odrębne wierzchołki.
+
+### 3. Reprezentacja danych w postaci grafu
+
+Algorytm konstruuje graf nieskierowany:
 
 $$
 G=(V,E)
 $$
 
-Each vertex stores:
+gdzie:
 
-- Source sequence index.
-- Original nucleotide starting position.
-- Nucleotide subsequence of length k.
+- V oznacza zbiór wierzchołków,
+- E oznacza zbiór krawędzi.
 
-The following C++ structure is used:
+Każdy wierzchołek reprezentuje pojedynczy k-mer i zawiera trzy informacje:
+
+- indeks sekwencji, z której pochodzi k-mer,
+- oryginalną pozycję początkową k-meru,
+- ciąg nukleotydów o długości k.
+
+W implementacji wykorzystano następującą strukturę:
 
 ```cpp
 struct Wierzcholek
@@ -149,255 +196,457 @@ struct Wierzcholek
 };
 ```
 
-The graph is represented using an adjacency list:
+Graf reprezentowany jest za pomocą listy sąsiedztwa:
 
 ```cpp
 typedef vector<vector<int>> Graf;
 ```
 
-Two vertices are connected if all three conditions are satisfied:
+Element `graf[i]` przechowuje indeksy wszystkich wierzchołków sąsiadujących z wierzchołkiem i.
+
+### 4. Warunki tworzenia krawędzi
+
+Pomiędzy dwoma wierzchołkami u oraz v istnieje krawędź wtedy i tylko wtedy, gdy jednocześnie spełnione są trzy warunki.
+
+#### Warunek 1 — różne sekwencje źródłowe
 
 $$
-ID_u \neq ID_v
+ID_u\neq ID_v
 $$
 
-$$
-kmer_u = kmer_v
-$$
+Wierzchołki nie mogą pochodzić z tej samej sekwencji.
+
+Graf jest zatem wielodzielny względem przynależności wierzchołków do sekwencji źródłowych.
+
+#### Warunek 2 — identyczny motyw nukleotydowy
 
 $$
-|p_u-p_v| \leq 10k
+kmer_u=kmer_v
 $$
 
-Therefore, adjacent vertices represent identical nucleotide motifs originating from different sequences and occurring within the permitted positional distance.
+Ciągi nukleotydów reprezentowane przez oba wierzchołki muszą być identyczne.
 
-### 4. Star Search Algorithm
+#### Warunek 3 — dopuszczalna różnica pozycji
 
-The algorithm considers every graph vertex as a potential star center.
+$$
+|p_u-p_v|\leq 10k
+$$
 
-For each candidate center, its adjacency list is traversed to select one representative vertex from each remaining sequence.
+Bezwzględna różnica oryginalnych pozycji początkowych k-merów nie może przekraczać dziesięciokrotności długości motywu.
 
-A complete star is found when every input sequence is represented.
+Ostatecznie:
 
-```text
-FOR each vertex v in graph:
+$$
+\{u,v\}\in E
+\iff
+\begin{cases}
+ID_u\neq ID_v\\
+kmer_u=kmer_v\\
+|p_u-p_v|\leq 10k
+\end{cases}
+$$
 
-    Initialize candidate vector with -1
-    Select v as the star center
+Za sprawdzanie powyższych warunków odpowiada funkcja `Czy_jest_krawedz()`.
 
-    FOR each neighbor u of v:
+Graf jest nieskierowany, dlatego po wykryciu krawędzi informacja o sąsiedztwie zapisywana jest w obu kierunkach:
 
-        IF the source sequence of u is not represented:
-            Select u
-            Increase the number of represented sequences
-
-    IF all sequences are represented:
-        Return the selected vertices and nucleotide motif
-
-Return no solution
+```cpp
+graf[i].push_back(j);
+graf[j].push_back(i);
 ```
 
-For N input sequences, a successful result contains a spanning star of the form:
+### 5. Algorytm wyszukiwania gwiazdy
+
+Gwiazda jest strukturą grafową składającą się z jednego centralnego wierzchołka oraz pozostałych wierzchołków połączonych z centrum.
+
+Dla N sekwencji poszukiwana jest struktura:
 
 $$
 K_{1,N-1}
 $$
 
-The selected vertices may also contain additional edges.
+Algorytm rozpatruje kolejno każdy wierzchołek grafu jako potencjalne centrum gwiazdy.
 
-### Star Structure vs. Clique
+Następnie analizowana jest lista sąsiedztwa centrum w celu znalezienia po jednym reprezentancie każdej pozostałej sekwencji.
 
-A clique requires every pair of selected vertices to be adjacent. A star only requires each selected vertex to be connected to the center.
+Do przechowywania kandydatów wykorzystywany jest wektor:
+
+```cpp
+vector<int> candidates(liczbaSeq, -1);
+```
+
+Wartość `-1` oznacza, że dla danej sekwencji nie znaleziono jeszcze odpowiedniego wierzchołka.
+
+Jeżeli znaleziony zostanie sąsiad pochodzący z dotychczas niereprezentowanej sekwencji, jego indeks zostaje zapisany w wektorze kandydatów.
+
+Gwiazda zostaje odnaleziona, gdy liczba reprezentowanych sekwencji jest równa całkowitej liczbie sekwencji wejściowych:
+
+```cpp
+if (znalezione == liczbaSeq)
+{
+    wynikowe_indeksy = candidates;
+    znaleziony_motyw = centrum.kmer;
+
+    return true;
+}
+```
+
+#### Pseudokod algorytmu
+
+```text
+DLA każdego wierzchołka v:
+
+    Utwórz wektor kandydatów wypełniony -1
+    Wybierz v jako centrum gwiazdy
+    Zapisz centrum jako reprezentanta jego sekwencji
+    Ustaw licznik znalezionych sekwencji na 1
+
+    DLA każdego sąsiada u wierzchołka v:
+
+        JEŻELI sekwencja sąsiada nie jest reprezentowana:
+
+            Zapisz u jako reprezentanta tej sekwencji
+            Zwiększ licznik znalezionych sekwencji
+
+    JEŻELI wszystkie sekwencje są reprezentowane:
+
+        Zwróć znalezione wierzchołki
+        Zwróć wspólny motyw nukleotydowy
+
+Zwróć informację o braku rozwiązania
+```
+
+### 6. Gwiazda a klika
+
+Klika jest podzbiorem wierzchołków grafu, w którym każda para różnych wierzchołków jest połączona krawędzią.
+
+W przypadku gwiazdy wymagane jest jedynie połączenie każdego wybranego wierzchołka z centrum.
 
 <p align="center">
     <img src="figures/star_vs_clique.png"
-         alt="Comparison of star and complete graph"
+         alt="Porównanie gwiazdy i grafu pełnego"
          width="750">
 </p>
 
 <p align="center">
-    <em>Figure 2. Comparison between the star graph
-    K1,4 and the complete graph K5.</em>
+    <em>Rysunek 1. Porównanie gwiazdy K1,4 oraz grafu pełnego K5.</em>
 </p>
 
-The implemented algorithm exhaustively examines potential star centers. It is exact for detecting a complete star under the defined graph model, but serves as a heuristic relaxation of the clique discovery problem.
+Dla N wierzchołków liczba krawędzi gwiazdy wynosi:
 
-Finding a star does not necessarily guarantee that the selected vertices form a clique.
+$$
+|E_{\text{star}}|=N-1
+$$
 
-## Implementation
+Natomiast liczba krawędzi kliki wynosi:
 
-| Function | Description |
+$$
+|E_{\text{clique}}|=\frac{N(N-1)}{2}
+$$
+
+| Właściwość | Gwiazda | Klika |
+|---|---|---|
+| Liczba wierzchołków | N | N |
+| Liczba wymaganych krawędzi | N − 1 | N(N − 1)/2 |
+| Połączenie wszystkich wierzchołków z centrum | Tak | Tak |
+| Połączenie każdej pary wierzchołków | Niewymagane | Wymagane |
+
+Zastosowany algorytm dokładnie rozwiązuje problem istnienia gwiazdy reprezentującej wszystkie sekwencje, ponieważ sprawdza wszystkie potencjalne centra.
+
+Jednocześnie stanowi heurystyczne uproszczenie problemu wyszukiwania kliki.
+
+Znalezienie gwiazdy nie gwarantuje bowiem, że wybrane wierzchołki tworzą klikę. Mogą jednak występować między nimi dodatkowe krawędzie, niewymagane podczas wyszukiwania gwiazdy.
+
+## Implementacja programu
+
+Program został podzielony na funkcje odpowiadające poszczególnym etapom przetwarzania danych.
+
+| Funkcja | Zadanie |
 |---|---|
-| `Wczytaj_Faste()` | Reads nucleotide sequences and identifiers from FASTA files |
-| `Wczytaj_Qual()` | Reads nucleotide quality scores |
-| `Sprawdz_Dlugosci_Fasta_Qual()` | Validates record counts and sequence lengths |
-| `Filtruj_seq()` | Filters nucleotides according to the quality threshold |
-| `ZbudujWierzcholki()` | Generates k-mers and graph vertices |
-| `Czy_jest_krawedz()` | Evaluates graph adjacency conditions |
-| `ZbudujGraf()` | Constructs the undirected graph |
-| `Find_Star()` | Searches for a complete star |
-| `WypiszPoFiltracji()` | Displays filtered sequences and quality scores |
-| `main()` | Controls input, execution and result presentation |
+| `Wczytaj_Faste()` | Wczytywanie sekwencji nukleotydowych i ich identyfikatorów |
+| `Wczytaj_Qual()` | Wczytywanie ocen jakości |
+| `Sprawdz_Dlugosci_Fasta_Qual()` | Kontrola liczby rekordów i długości danych |
+| `Filtruj_seq()` | Filtracja nukleotydów na podstawie ocen jakości |
+| `ZbudujWierzcholki()` | Generowanie k-merów i wierzchołków grafu |
+| `Czy_jest_krawedz()` | Sprawdzanie warunków sąsiedztwa |
+| `ZbudujGraf()` | Konstrukcja grafu nieskierowanego |
+| `Find_Star()` | Wyszukiwanie gwiazdy |
+| `WypiszPoFiltracji()` | Wyświetlanie przefiltrowanych sekwencji i jakości |
+| `main()` | Sterowanie przebiegiem programu |
 
-## Example Results
+Implementacja wykorzystuje standardowe struktury danych języka C++, przede wszystkim `string`, `vector` oraz dwuwymiarowe wektory reprezentujące listy sąsiedztwa i oceny jakości.
 
-### Experiment 1 — Successful Motif Discovery
+## Wyniki eksperymentalne
 
-Input parameters:
+### Eksperyment 1 — wyszukiwanie wspólnego motywu
 
-| Parameter | Value |
+#### Parametry wejściowe
+
+| Parametr | Wartość |
 |---|---|
-| FASTA | Inst1.fasta |
-| QUAL | Inst1.qual |
-| Number of sequences | 5 |
-| Quality threshold | 24 |
-| Motif length | 7 |
-| Maximum edge distance | 70 |
+| Plik FASTA | Inst1.fasta |
+| Plik QUAL | Inst1.qual |
+| Liczba sekwencji | 5 |
+| Minimalna jakość Q | 24 |
+| Długość motywu k | 7 |
+| Maksymalna różnica pozycji | 70 |
 
-Identified nucleotide motif:
+#### Znaleziony motyw
 
 ```text
 GTTGACC
 ```
 
-| Sequence identifier | Original position | Motif |
-|---|---:|---|
-| DOJHLOP02IXR45 | 83 | GTTGACC |
-| DOJHLOP02FQ7C9 | 41 | GTTGACC |
-| DOJHLOP01BS77S | 70 | GTTGACC |
-| DOJHLOP02GXCIY | 76 | GTTGACC |
-| DOJHLOP02IZYN7 | 28 | GTTGACC |
-
-The result can be represented as the following star structure:
+| Sekwencja | Identyfikator | Oryginalna pozycja | Motyw |
+|---|---|---:|---|
+| S1 | DOJHLOP02IXR45 | 83 | GTTGACC |
+| S2 | DOJHLOP02FQ7C9 | 41 | GTTGACC |
+| S3 | DOJHLOP01BS77S | 70 | GTTGACC |
+| S4 | DOJHLOP02GXCIY | 76 | GTTGACC |
+| S5 | DOJHLOP02IZYN7 | 28 | GTTGACC |
 
 <p align="center">
     <img src="figures/star_graph.png"
-         alt="Star structure for GTTGACC motif"
+         alt="Gwiazda dla motywu GTTGACC"
          width="500">
 </p>
 
 <p align="center">
-    <em>Figure 3. Selected star edges for the GTTGACC
-    motif identified in five nucleotide sequences
-    (Q = 24, k = 7).</em>
+    <em>Rysunek 2. Wybrane krawędzie gwiazdy dla motywu GTTGACC, odnalezionego w pięciu sekwencjach nukleotydowych po filtracji jakościowej.</em>
 </p>
 
-All five sequences contain the identified motif after quality filtering.
+Centrum przedstawionej gwiazdy stanowi wierzchołek pochodzący z pierwszej sekwencji, znajdujący się na oryginalnej pozycji 83.
 
-Furthermore, the maximum pairwise positional difference is:
+Dopuszczalna różnica pozycji wynosi:
 
 $$
-83-28=55 \leq 70
+10k=10\cdot7=70
 $$
 
-In this particular experiment, the selected vertices also form a complete clique.
+| Para wierzchołków | Różnica pozycji | Warunek sąsiedztwa |
+|---|---:|---|
+| S1 – S2 | 42 | Spełniony |
+| S1 – S3 | 13 | Spełniony |
+| S1 – S4 | 7 | Spełniony |
+| S1 – S5 | 55 | Spełniony |
 
-### Experiment 2 — Star Without a Complete Clique
+Wszystkie sekwencje zostały reprezentowane w znalezionej gwieździe.
 
-| Parameter | Value |
+Dodatkowo maksymalna różnica pozycji pomiędzy dowolną parą wybranych wierzchołków wynosi:
+
+$$
+p_{\max}-p_{\min}=83-28=55
+$$
+
+Zatem:
+
+$$
+55\leq70
+$$
+
+W tym konkretnym eksperymencie wybrane wierzchołki tworzą również pełną klikę K5.
+
+### Eksperyment 2 — gwiazda bez pełnej kliki
+
+#### Parametry wejściowe
+
+| Parametr | Wartość |
 |---|---|
-| FASTA | Inst3.fasta |
-| QUAL | Inst3.qual |
-| Quality threshold | 26 |
-| Motif length | 6 |
-| Maximum edge distance | 60 |
+| Plik FASTA | Inst3.fasta |
+| Plik QUAL | Inst3.qual |
+| Liczba sekwencji | 5 |
+| Minimalna jakość Q | 26 |
+| Długość motywu k | 6 |
+| Maksymalna różnica pozycji | 60 |
 
-Identified motif:
+#### Znaleziony motyw
 
 ```text
 CATCGA
 ```
 
-| Sequence identifier | Original position |
-|---|---:|
-| DOJHLOP01CRQND | 29 |
-| DOJHLOP01CIBTP | 95 |
-| DOJHLOP01DTQIX | 38 |
-| DOJHLOP01ELVJP | 30 |
-| DOJHLOP01ER5J9 | 67 |
+| Sekwencja | Identyfikator | Oryginalna pozycja |
+|---|---|---:|
+| S1 | DOJHLOP01CRQND | 29 |
+| S2 | DOJHLOP01CIBTP | 95 |
+| S3 | DOJHLOP01DTQIX | 38 |
+| S4 | DOJHLOP01ELVJP | 30 |
+| S5 | DOJHLOP01ER5J9 | 67 |
 
+Centrum przykładowej gwiazdy stanowi wierzchołek S3, znajdujący się na pozycji 38.
 
-Although all vertices are connected to the center, the positional difference between S1 and S2 is:
+| Para wierzchołków | Różnica pozycji | Warunek sąsiedztwa |
+|---|---:|---|
+| S3 – S1 | 9 | Spełniony |
+| S3 – S2 | 57 | Spełniony |
+| S3 – S4 | 8 | Spełniony |
+| S3 – S5 | 29 | Spełniony |
+
+Wszystkie wybrane wierzchołki są połączone z centrum.
+
+Jednak pomiędzy wierzchołkami S1 i S2 nie istnieje krawędź, ponieważ:
 
 $$
 |95-29|=66>60
 $$
 
-Consequently, the result satisfies the star search conditions but does not constitute a complete clique.
+Analogicznie pomiędzy S2 i S4 różnica pozycji wynosi:
 
-## Additional Testing
+$$
+|95-30|=65>60
+$$
 
-The implementation was compiled using GCC with the C++17 standard and tested on seven additional FASTA/QUAL dataset pairs.
+Znaleziony zbiór wierzchołków zawiera zatem gwiazdę, ale nie jest pełną kliką.
 
-| Dataset | Q = 23, k = 4 | Q = 26, k = 6 |
+Eksperyment ten demonstruje ograniczenie zastosowanej heurystyki w odniesieniu do problemu wyszukiwania kliki.
+
+## Dodatkowe testy algorytmu
+
+Implementacja została skompilowana za pomocą kompilatora GCC z wykorzystaniem standardu C++17.
+
+Przeprowadzono dodatkowe testy dla siedmiu par plików FASTA i QUAL oraz dwóch zestawów parametrów.
+
+| Instancja | Q = 23, k = 4 | Q = 26, k = 6 |
 |---|---|---|
-| Fasta1 / Qual1 | AATC | No solution |
-| Fasta2 / Qual2 | TTGA | No solution |
-| Fasta3 / Qual3 | CTTG | No solution |
-| Fasta4 / Qual4 | No solution | No solution |
-| Fasta5 / Qual5 | AAGA | No solution |
+| Fasta1 / Qual1 | AATC | Brak rozwiązania |
+| Fasta2 / Qual2 | TTGA | Brak rozwiązania |
+| Fasta3 / Qual3 | CTTG | Brak rozwiązania |
+| Fasta4 / Qual4 | Brak rozwiązania | Brak rozwiązania |
+| Fasta5 / Qual5 | AAGA | Brak rozwiązania |
 | inst1_fasta / inst1_qual | TGAC | TGACCT |
-| inst2_fasta / inst2_qual | AGTT | No solution |
+| inst2_fasta / inst2_qual | AGTT | Brak rozwiązania |
 
-All 14 executions completed successfully.
+Wszystkie 14 uruchomień zakończyło się poprawnie.
 
-An additional negative test using an archived incomplete QUAL file confirmed that the program terminates when sequence and quality lengths differ.
+Brak znalezionej gwiazdy nie oznacza błędu programu, lecz brak rozwiązania spełniającego warunki przy zadanych parametrach.
 
-## Computational Complexity
+Przeprowadzono również test negatywny wykorzystujący wcześniejszą, niekompletną wersję pliku QUAL. Program prawidłowo wykrył niezgodność długości sekwencji i ocen jakości, a następnie zakończył działanie.
 
-Let:
+## Analiza złożoności obliczeniowej
 
-- L denote the total length of the input nucleotide sequences.
-- V denote the number of generated graph vertices.
-- E denote the number of graph edges.
-- N denote the number of input sequences.
-- k denote the motif length.
+Przyjmijmy następujące oznaczenia:
 
-| Algorithm stage | Time complexity |
+| Symbol | Znaczenie |
 |---|---|
-| Input processing and validation | O(L) for typical valid inputs |
-| Quality filtering | O(L) |
-| K-mer generation | O(Vk) |
-| Graph construction | O(V²k) |
-| Star search | O(VN + E) |
+| L | Łączna długość sekwencji wejściowych |
+| V | Liczba wygenerowanych wierzchołków grafu |
+| E | Liczba krawędzi grafu |
+| N | Liczba sekwencji wejściowych |
+| k | Długość k-meru |
 
-Graph construction dominates the computational cost because all unordered pairs of vertices are examined.
+### 1. Wczytywanie i filtracja danych
 
-Total worst-case time complexity:
+Każdy nukleotyd oraz odpowiadająca mu ocena jakości są przetwarzane podczas wczytywania i filtrowania danych.
+
+Dla typowych poprawnych danych wejściowych złożoność wynosi:
+
+$$
+O(L)
+$$
+
+### 2. Generowanie wierzchołków
+
+Dla każdej przefiltrowanej sekwencji generowane są wszystkie możliwe k-mery.
+
+Utworzenie pojedynczego k-meru wymaga skopiowania k znaków.
+
+Złożoność tego etapu wynosi:
+
+$$
+O(Vk)
+$$
+
+### 3. Konstrukcja grafu
+
+Funkcja `ZbudujGraf()` sprawdza każdą nieuporządkowaną parę różnych wierzchołków.
+
+Liczba analizowanych par wynosi:
+
+$$
+\binom{V}{2}=\frac{V(V-1)}{2}
+$$
+
+Sprawdzenie identyczności dwóch k-merów wymaga w najgorszym przypadku porównania k znaków.
+
+Złożoność czasowa konstrukcji grafu wynosi więc:
+
+$$
+O(V^2k)
+$$
+
+Jest to najbardziej kosztowny obliczeniowo etap algorytmu dla rozbudowanych instancji.
+
+### 4. Wyszukiwanie gwiazdy
+
+Dla każdego potencjalnego centrum tworzony jest wektor kandydatów o długości N.
+
+Następnie analizowana jest lista sąsiedztwa tego wierzchołka.
+
+Ponieważ suma stopni wierzchołków grafu nieskierowanego wynosi:
+
+$$
+\sum_{v\in V}\deg(v)=2|E|
+$$
+
+złożoność czasowa wyszukiwania gwiazdy wynosi:
+
+$$
+O(VN+E)
+$$
+
+Dla ustalonej liczby sekwencji można ją uprościć do:
+
+$$
+O(V+E)
+$$
+
+### Zestawienie złożoności
+
+| Etap algorytmu | Złożoność czasowa |
+|---|---|
+| Wczytywanie i walidacja danych | O(L) dla typowych danych wejściowych |
+| Filtracja jakościowa | O(L) |
+| Generowanie k-merów | O(Vk) |
+| Konstrukcja grafu | O(V²k) |
+| Wyszukiwanie gwiazdy | O(VN + E) |
+
+Całkowita złożoność czasowa w najgorszym przypadku wynosi:
 
 $$
 O(L+V^2k+VN+E)
 $$
 
-Memory complexity:
+Złożoność pamięciowa:
 
 $$
 O(L+Vk+V+E+N)
 $$
 
-The adjacency list provides a compact representation when the graph is sparse.
+Wykorzystanie listy sąsiedztwa pozwala uniknąć konieczności przechowywania pełnej macierzy sąsiedztwa o rozmiarze V × V, co ma szczególne znaczenie dla grafów rzadkich.
 
-## Compilation and Execution
+## Kompilacja i uruchomienie
 
-The project uses the C++ Standard Library and does not require external bioinformatics libraries.
+Program wykorzystuje wyłącznie standardowe biblioteki języka C++.
 
-### Windows — PowerShell with GCC
+Nie wymaga instalowania dodatkowych bibliotek bioinformatycznych.
 
-Clone the repository:
+### Pobranie repozytorium
 
 ```bash
 git clone https://github.com/werner2011/Wyszukiwanie-gwiazdy-w-podciagach-nukleotydowych.git
 ```
 
-Navigate to the repository and then to the directory containing `Zad III.cpp` and the benchmark instances.
+Następnie należy przejść do katalogu zawierającego plik `Zad III.cpp` oraz instancje testowe.
 
-Compile:
+### Windows — PowerShell i GCC
+
+Kompilacja:
 
 ```powershell
 g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic "Zad III.cpp" -o star.exe
 ```
 
-Run:
+Uruchomienie:
 
 ```powershell
 .\star.exe
@@ -407,16 +656,17 @@ Run:
 
 ```bash
 g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic "Zad III.cpp" -o star
+
 ./star
 ```
 
 ### Visual Studio 2022
 
-The repository includes Visual Studio project files.
+Repozytorium zawiera pliki projektu Visual Studio.
 
-Open the solution or project, build the application and execute it.
+Program można skompilować i uruchomić bezpośrednio za pomocą środowiska Visual Studio.
 
-### Example Input
+### Przykład uruchomienia
 
 ```text
 Podaj nazwe pliku FASTA: Inst1.fasta
@@ -425,55 +675,44 @@ Podaj minimalny prog wiarygodnosci: 24
 Podaj dlugosc podciagu k z przedzialu <4,9>: 7
 ```
 
-Expected result:
+Oczekiwany wynik:
 
 ```text
 Znaleziono strukture gwiazdy.
 Podciag (motyw): GTTGACC
 ```
 
-The application also displays the original positions of the identified motif in every sequence.
+Program wyświetla również przefiltrowane sekwencje, odpowiadające im oceny jakości oraz oryginalne pozycje znalezionych motywów.
 
-### MSYS2 / Conda Compatibility
+### Problemy z kompilacją w środowisku MSYS2 i Conda
 
-If GCC terminates without creating an executable in PowerShell, check for conflicts between Conda and MSYS2 library paths.
+W przypadku konfliktu ścieżek do bibliotek Conda oraz MSYS2 kompilator GCC może zakończyć działanie bez utworzenia pliku wykonywalnego.
 
-Using the native MSYS2 UCRT64 terminal is recommended in such cases.
-
-## Scientific and Computational Context
-
-The project combines concepts from:
-
-- Bioinformatics.
-- DNA sequence analysis.
-- Sequencing quality assessment.
-- Computational genomics.
-- Graph theory.
-- Combinatorial optimization.
-- Pattern matching.
-- Algorithm complexity analysis.
-
-The implementation demonstrates how a biological sequence analysis problem can be transformed into a mathematical graph problem and solved using graph-theoretical methods.
-
-## Current Limitations
-
-- FASTA and QUAL records are assumed to occur in the same order.
-- QUAL record identifiers are not independently validated by the application.
-- Input parsers do not provide comprehensive validation of malformed records.
-- Quality filtering may create k-mers from nucleotides that were not adjacent in the original sequence.
-- Only exact motif matches are considered.
-- Only the first complete star is returned.
-- The algorithm does not guarantee discovery of a complete clique.
-- Graph construction has quadratic complexity with respect to the number of vertices.
-- Automated regression tests are not yet included.
+Zalecane jest korzystanie z terminala MSYS2 UCRT64 lub odpowiednie skonfigurowanie środowiska PowerShell.
 
 
-## Author
+## Kontekst naukowy
+
+Projekt łączy zagadnienia z następujących dziedzin:
+
+- bioinformatyka,
+- analiza sekwencji DNA,
+- ocena jakości danych sekwencyjnych,
+- genomika obliczeniowa,
+- teoria grafów,
+- optymalizacja kombinatoryczna,
+- wyszukiwanie wzorców,
+- analiza złożoności algorytmów.
+
+Implementacja stanowi przykład transformacji biologicznego problemu wyszukiwania wspólnych motywów nukleotydowych w problem matematyczny rozwiązywany za pomocą struktur grafowych.
+
+
+## Autor
 
 **Maksymilian Korbik**
 
-Bioinformatics student at Poznan University of Technology.
+Bioinformatyka — Politechnika Poznańska.
 
-Academic project in bioinformatics, graph theory and computational algorithms.
+Projekt akademicki z zakresu algorytmiki bioinformatycznej, teorii grafów oraz przetwarzania danych sekwencyjnych.
 
 GitHub: [werner2011](https://github.com/werner2011)
