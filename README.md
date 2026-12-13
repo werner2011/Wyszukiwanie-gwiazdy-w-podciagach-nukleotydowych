@@ -209,28 +209,16 @@ The selected vertices may also contain additional edges.
 
 A clique requires every pair of selected vertices to be adjacent. A star only requires each selected vertex to be connected to the center.
 
-```mermaid
-flowchart LR
-    subgraph Star["Star K1,4"]
-        C((Center))
-        C --- A((S1))
-        C --- B((S2))
-        C --- D((S3))
-        C --- E((S4))
-    end
-    subgraph Clique["Clique K5"]
-        V1((1)) --- V2((2))
-        V1 --- V3((3))
-        V1 --- V4((4))
-        V1 --- V5((5))
-        V2 --- V3
-        V2 --- V4
-        V2 --- V5
-        V3 --- V4
-        V3 --- V5
-        V4 --- V5
-    end
-```
+<p align="center">
+    <img src="figures/star_vs_clique.png"
+         alt="Comparison of star and complete graph"
+         width="750">
+</p>
+
+<p align="center">
+    <em>Figure 2. Comparison between the star graph
+    K1,4 and the complete graph K5.</em>
+</p>
 
 The implemented algorithm exhaustively examines potential star centers. It is exact for detecting a complete star under the defined graph model, but serves as a heuristic relaxation of the clique discovery problem.
 
@@ -282,16 +270,17 @@ GTTGACC
 
 The result can be represented as the following star structure:
 
-```mermaid
-flowchart TD
-    C["S1: GTTGACC, p=83"]
-    C ---|"42"| A["S2: p=41"]
-    C ---|"13"| B["S3: p=70"]
-    C ---|"7"| D["S4: p=76"]
-    C ---|"55"| E["S5: p=28"]
+<p align="center">
+    <img src="figures/star_graph.png"
+         alt="Star structure for GTTGACC motif"
+         width="500">
+</p>
 
-    style C fill:#d97706,color:#ffffff
-```
+<p align="center">
+    <em>Figure 3. Selected star edges for the GTTGACC
+    motif identified in five nucleotide sequences
+    (Q = 24, k = 7).</em>
+</p>
 
 All five sequences contain the identified motif after quality filtering.
 
@@ -327,16 +316,6 @@ CATCGA
 | DOJHLOP01ELVJP | 30 |
 | DOJHLOP01ER5J9 | 67 |
 
-```mermaid
-flowchart TD
-    C["S3: CATCGA, p=38"]
-    C ---|"9"| A["S1: p=29"]
-    C ---|"57"| B["S2: p=95"]
-    C ---|"8"| D["S4: p=30"]
-    C ---|"29"| E["S5: p=67"]
-
-    style C fill:#d97706,color:#ffffff
-```
 
 Although all vertices are connected to the center, the positional difference between S1 and S2 is:
 
