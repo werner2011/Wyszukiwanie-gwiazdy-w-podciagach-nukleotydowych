@@ -6,13 +6,13 @@
 ![Algorithms](https://img.shields.io/badge/Algorithms-purple?style=for-the-badge)
 ![GCC](https://img.shields.io/badge/GCC-C++17-blue?style=for-the-badge)
 
-## Opis projektu
+## Opis 
 
 Projekt bioinformatyczny poświęcony wyszukiwaniu wspólnych motywów nukleotydowych z wykorzystaniem teorii grafów, ocen jakości sekwencjonowania oraz algorytmów kombinatorycznych.
 
 Głównym założeniem projektu jest przekształcenie problemu wyszukiwania wspólnych podciągów nukleotydowych w problem grafowy, a następnie znalezienie struktury gwiazdy reprezentującej wspólny motyw występujący we wszystkich analizowanych sekwencjach po filtracji jakościowej.
 
-Program został zaimplementowany w języku C++ w ramach zajęć akademickich na kierunku Bioinformatyka na Politechnice Poznańskiej.
+Program został zaimplementowany w języku C++ w ramach zajęć z algorytmów kombinatorycznych na kierunku Bioinformatyka na Politechnice Poznańskiej.
 
 Projekt łączy zagadnienia z zakresu biologii molekularnej, przetwarzania danych sekwencyjnych, matematyki dyskretnej oraz projektowania i analizy algorytmów.
 
